@@ -1104,22 +1104,30 @@ async def delete_download(download_id: str):
         with SessionLocal() as session:
             download = session.query(Download).filter(Download.id == download_id).first()
             if download:
-                # 删除文件和目录 - 使用file_path字段
+                # 删除文件和目录 - 删除整个文件夹
                 if download.file_path:
                     file_path = download.file_path
                     if os.path.exists(file_path):
                         try:
-                            # 如果是文件，直接删除
-                            if os.path.isfile(file_path):
-                                os.remove(file_path)
-                                logger.info(f"Deleted file: {file_path}")
-                            # 如果是目录，递归删除
-                            elif os.path.isdir(file_path):
-                                shutil.rmtree(file_path)
-                                logger.info(f"Deleted directory: {file_path}")
+                            # 获取文件所在的目录
+                            file_dir = os.path.dirname(file_path)
+                            
+                            # 删除整个文件夹及其所有内容
+                            if os.path.isdir(file_dir):
+                                shutil.rmtree(file_dir)
+                                logger.info(f"Deleted directory: {file_dir}")
+                            else:
+                                # 如果file_path本身就是目录
+                                if os.path.isdir(file_path):
+                                    shutil.rmtree(file_path)
+                                    logger.info(f"Deleted directory: {file_path}")
+                                else:
+                                    # 如果是文件，删除文件
+                                    os.remove(file_path)
+                                    logger.info(f"Deleted file: {file_path}")
                             
                             # 检查父目录是否为空，如果是则删除
-                            parent_dir = os.path.dirname(file_path)
+                            parent_dir = os.path.dirname(file_dir)
                             if parent_dir and os.path.exists(parent_dir):
                                 try:
                                     # 尝试删除父目录（仅当为空时）
@@ -1182,26 +1190,36 @@ async def delete_download_by_bvid(bvid: str, status: Optional[str] = None):
             downloads = query.all()
             
             deleted_count = 0
-            deleted_files = []
+            deleted_dirs = set()  # 记录已删除的目录，避免重复删除
             for download in downloads:
                 # 先取消正在进行的下载
                 download_service.cancel_download(download.id)
                 
-                # 删除文件和目录 - 使用file_path字段
+                # 删除文件和目录 - 删除整个文件夹
                 if download.file_path:
                     file_path = download.file_path
                     if os.path.exists(file_path):
                         try:
-                            # 如果是文件，直接删除
-                            if os.path.isfile(file_path):
-                                os.remove(file_path)
-                                deleted_files.append(file_path)
-                                logger.info(f"Deleted file: {file_path}")
-                            # 如果是目录，递归删除
-                            elif os.path.isdir(file_path):
-                                shutil.rmtree(file_path)
-                                deleted_files.append(file_path)
-                                logger.info(f"Deleted directory: {file_path}")
+                            # 获取文件所在的目录
+                            file_dir = os.path.dirname(file_path)
+                            
+                            # 删除整个文件夹及其所有内容
+                            if os.path.isdir(file_dir):
+                                if file_dir not in deleted_dirs:
+                                    shutil.rmtree(file_dir)
+                                    deleted_dirs.add(file_dir)
+                                    logger.info(f"Deleted directory: {file_dir}")
+                            else:
+                                # 如果file_path本身就是目录
+                                if os.path.isdir(file_path):
+                                    if file_path not in deleted_dirs:
+                                        shutil.rmtree(file_path)
+                                        deleted_dirs.add(file_path)
+                                        logger.info(f"Deleted directory: {file_path}")
+                                else:
+                                    # 如果是文件，删除文件
+                                    os.remove(file_path)
+                                    logger.info(f"Deleted file: {file_path}")
                         except Exception as e:
                             logger.error(f"Failed to delete {file_path}: {e}")
                 
@@ -1209,31 +1227,11 @@ async def delete_download_by_bvid(bvid: str, status: Optional[str] = None):
                 deleted_count += 1
             
             session.commit()
-            
-            # 清理空目录
-            try:
-                downloads_dir = "downloads"
-                if os.path.exists(downloads_dir):
-                    for item in os.listdir(downloads_dir):
-                        item_path = os.path.join(downloads_dir, item)
-                        if os.path.isdir(item_path):
-                            try:
-                                # 尝试删除空目录
-                                os.rmdir(item_path)
-                                logger.info(f"Deleted empty directory: {item_path}")
-                            except OSError:
-                                # 目录不为空，忽略错误
-                                pass
-            except Exception as e:
-                logger.error(f"Failed to cleanup empty directories: {e}")
-            
             return {
-                "success": True,
+                "success": True, 
                 "message": f"已删除 {deleted_count} 个下载任务",
-                "deleted_count": deleted_count,
-                "deleted_files": deleted_files
+                "deleted_count": deleted_count
             }
-            
     except Exception as e:
         return {"success": False, "message": f"删除失败: {str(e)}"}
 
