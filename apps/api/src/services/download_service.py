@@ -3,6 +3,7 @@ import uuid
 import asyncio
 import logging
 import shutil
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from typing import Dict, Optional, Callable
 from pathlib import Path
@@ -266,6 +267,71 @@ class DownloadService:
                 next_id = self.download_queue.pop(0)
                 asyncio.create_task(self._process_download(next_id))
     
+    def _generate_nfo_file(self, video_file_path: Path, download: Download, description: str = None) -> None:
+        """
+        生成NFO元数据文件
+        
+        Args:
+            video_file_path: 视频文件路径
+            download: 下载任务对象
+            description: 视频描述（可选）
+        """
+        try:
+            # 从视频文件路径中提取目录和文件名
+            output_dir = video_file_path.parent
+            video_filename = video_file_path.stem  # 不包含扩展名的文件名
+            nfo_filename = f"{video_filename}.nfo"
+            
+            # 创建XML根元素
+            movie = ET.Element("movie")
+            
+            # 添加基本信息
+            title_elem = ET.SubElement(movie, "title")
+            title_elem.text = download.title or "Unknown"
+            
+            # 添加描述（使用传入的描述或BVID占位符）
+            plot_elem = ET.SubElement(movie, "plot")
+            plot_elem.text = description or f"B站视频ID: {download.bvid}"
+            
+            # 添加封面
+            if download.thumbnail_url:
+                thumb_elem = ET.SubElement(movie, "thumb")
+                thumb_elem.text = download.thumbnail_url
+            
+            # 添加发布日期（使用创建时间）
+            if download.created_at:
+                premiered_elem = ET.SubElement(movie, "premiered")
+                premiered_elem.text = download.created_at.strftime("%Y-%m-%d")
+            
+            # 添加UP主信息
+            if download.uploader:
+                studio_elem = ET.SubElement(movie, "studio")
+                studio_elem.text = download.uploader
+                
+                director_elem = ET.SubElement(movie, "director")
+                director_elem.text = download.uploader
+            
+            # 添加时长信息
+            if download.duration:
+                runtime_elem = ET.SubElement(movie, "runtime")
+                runtime_elem.text = str(download.duration)
+            
+            # 生成XML字符串
+            xml_str = ET.tostring(movie, encoding='unicode', method='xml')
+            
+            # 添加XML声明
+            xml_declaration = '<?xml version="1.0" encoding="UTF-8"?>\n'
+            full_xml = xml_declaration + xml_str
+            
+            # 写入NFO文件（使用视频文件名，只是扩展名不同）
+            nfo_file = output_dir / nfo_filename
+            nfo_file.write_text(full_xml, encoding='utf-8')
+            
+            logger.info(f"Generated NFO file: {nfo_file}")
+            
+        except Exception as e:
+            logger.error(f"Failed to generate NFO file: {e}")
+    
     async def _process_completed_download(
         self,
         download_id: str,
@@ -329,6 +395,35 @@ class DownloadService:
                     download.temp_file_path = None  # 清除临时路径
                     db.commit()
                     print(f"DEBUG: Database commit completed")
+                    
+                    # 生成NFO文件
+                    if download.enable_nfo and video_files:
+                        try:
+                            # 获取视频描述
+                            video_description = None
+                            try:
+                                from src.utils.bilibili_utils import MediaType
+                                from src.services.media_processor import media_processor
+                                
+                                # 通过API获取视频描述
+                                result = await media_processor.get_media_info(
+                                    media_id=download.bvid,
+                                    media_type=MediaType.VIDEO,
+                                    sessdata=download.sessdata
+                                )
+                                
+                                if result["success"]:
+                                    video_description = result["data"].nfo.intro
+                                    logger.info(f"Retrieved video description: {video_description[:50] if video_description else 'N/A'}...")
+                                else:
+                                    logger.warning(f"Failed to retrieve video description for {download.bvid}")
+                            except Exception as desc_error:
+                                logger.warning(f"Error retrieving video description: {desc_error}")
+                            
+                            self._generate_nfo_file(video_files[0], download, video_description)
+                            logger.info(f"NFO file generated successfully for download {download_id}")
+                        except Exception as e:
+                            logger.error(f"Failed to generate NFO file: {e}")
             
             # 根据设置清理临时目录
             if storage_settings and storage_settings.auto_cleanup:
