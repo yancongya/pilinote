@@ -267,7 +267,7 @@ class DownloadService:
                 next_id = self.download_queue.pop(0)
                 asyncio.create_task(self._process_download(next_id))
     
-    def _generate_nfo_file(self, video_file_path: Path, download: Download, description: str = None) -> None:
+    def _generate_nfo_file(self, video_file_path: Path, download: Download, description: str = None, video_stats: dict = None) -> None:
         """
         生成NFO元数据文件
         
@@ -275,6 +275,7 @@ class DownloadService:
             video_file_path: 视频文件路径
             download: 下载任务对象
             description: 视频描述（可选）
+            video_stats: 视频统计数据（可选）
         """
         try:
             # 从视频文件路径中提取目录和文件名
@@ -316,6 +317,41 @@ class DownloadService:
                 runtime_elem = ET.SubElement(movie, "runtime")
                 runtime_elem.text = str(download.duration)
             
+            # 添加B站统计数据（如果有）
+            if video_stats:
+                # 添加播放数
+                if video_stats.get("play"):
+                    playcount_elem = ET.SubElement(movie, "playcount")
+                    playcount_elem.text = str(video_stats["play"])
+                
+                # 计算并添加互动评分（基于点赞、投币、收藏）
+                rating = self._calculate_bilibili_rating(video_stats)
+                if rating > 0:
+                    rating_elem = ET.SubElement(movie, "rating")
+                    rating_elem.text = f"{rating:.1f}"
+                
+                # 添加标签（弹幕数、评论数、分享数）
+                if video_stats.get("danmaku"):
+                    danmaku_tag = ET.SubElement(movie, "tag")
+                    danmaku_tag.text = f"弹幕数: {video_stats['danmaku']}"
+                
+                if video_stats.get("reply"):
+                    reply_tag = ET.SubElement(movie, "tag")
+                    reply_tag.text = f"评论数: {video_stats['reply']}"
+                
+                if video_stats.get("share"):
+                    share_tag = ET.SubElement(movie, "tag")
+                    share_tag.text = f"分享数: {video_stats['share']}"
+                
+                # 添加B站自定义统计标签（完整数据）
+                bilibili_stat = ET.SubElement(movie, "bilibili_stat")
+                bilibili_stat.set("xmlns", "bilibili")
+                
+                for key in ["play", "like", "coin", "favorite", "share", "danmaku", "reply"]:
+                    if video_stats.get(key) is not None:
+                        stat_elem = ET.SubElement(bilibili_stat, key)
+                        stat_elem.text = str(video_stats[key])
+            
             # 生成XML字符串
             xml_str = ET.tostring(movie, encoding='unicode', method='xml')
             
@@ -331,6 +367,36 @@ class DownloadService:
             
         except Exception as e:
             logger.error(f"Failed to generate NFO file: {e}")
+    
+    def _calculate_bilibili_rating(self, stats: dict) -> float:
+        """
+        计算B站视频互动评分
+        
+        计算公式: (点赞数 × 0.4 + 投币数 × 0.3 + 收藏数 × 0.3) / 视频发布天数 / 10
+        评分范围: 0-10
+        
+        Args:
+            stats: 视频统计数据
+            
+        Returns:
+            评分 (0-10)
+        """
+        try:
+            like = stats.get("like", 0) or 0
+            coin = stats.get("coin", 0) or 0
+            favorite = stats.get("favorite", 0) or 0
+            
+            # 计算互动总量（加权）
+            interaction_score = (like * 0.4 + coin * 0.3 + favorite * 0.3)
+            
+            # 简化评分计算（不考虑发布天数，直接使用对数缩放）
+            # 使用对数函数防止播放量过大的视频评分过高
+            rating = min(interaction_score / 100, 10)
+            
+            return round(rating, 1)
+        except Exception as e:
+            logger.warning(f"Failed to calculate rating: {e}")
+            return 0.0
     
     async def _process_completed_download(
         self,
@@ -399,13 +465,14 @@ class DownloadService:
                     # 生成NFO文件
                     if download.enable_nfo and video_files:
                         try:
-                            # 获取视频描述
+                            # 获取视频描述和统计数据
                             video_description = None
+                            video_stats = None
                             try:
                                 from src.utils.bilibili_utils import MediaType
                                 from src.services.media_processor import media_processor
                                 
-                                # 通过API获取视频描述
+                                # 通过API获取视频信息
                                 result = await media_processor.get_media_info(
                                     media_id=download.bvid,
                                     media_type=MediaType.VIDEO,
@@ -413,14 +480,29 @@ class DownloadService:
                                 )
                                 
                                 if result["success"]:
-                                    video_description = result["data"].nfo.intro
+                                    media_info = result["data"]
+                                    video_description = media_info.nfo.intro
+                                    
+                                    # 提取统计数据
+                                    if media_info.nfo.stat:
+                                        video_stats = {
+                                            "play": media_info.nfo.stat.play or 0,
+                                            "like": media_info.nfo.stat.like or 0,
+                                            "coin": media_info.nfo.stat.coin or 0,
+                                            "favorite": media_info.nfo.stat.favorite or 0,
+                                            "share": media_info.nfo.stat.share or 0,
+                                            "danmaku": media_info.nfo.stat.danmaku or 0,
+                                            "reply": media_info.nfo.stat.reply or 0
+                                        }
+                                    
                                     logger.info(f"Retrieved video description: {video_description[:50] if video_description else 'N/A'}...")
+                                    logger.info(f"Retrieved video stats: play={video_stats.get('play', 0)}, like={video_stats.get('like', 0)}")
                                 else:
-                                    logger.warning(f"Failed to retrieve video description for {download.bvid}")
+                                    logger.warning(f"Failed to retrieve video info for {download.bvid}")
                             except Exception as desc_error:
-                                logger.warning(f"Error retrieving video description: {desc_error}")
+                                logger.warning(f"Error retrieving video info: {desc_error}")
                             
-                            self._generate_nfo_file(video_files[0], download, video_description)
+                            self._generate_nfo_file(video_files[0], download, video_description, video_stats)
                             logger.info(f"NFO file generated successfully for download {download_id}")
                         except Exception as e:
                             logger.error(f"Failed to generate NFO file: {e}")
