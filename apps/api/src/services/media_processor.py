@@ -154,6 +154,23 @@ class MediaDataProcessor:
                     }
                 
                 video_data = data['videoData']
+                
+                # 获取视频标签（在client关闭之前）
+                tags = []
+                try:
+                    aid = video_data.get("aid")
+                    if aid:
+                        tags_response = await client.get(
+                            f"https://api.bilibili.com/x/tag/archive/tags",
+                            params={"aid": aid},
+                            headers=headers
+                        )
+                        tags_data = tags_response.json()
+                        if tags_data.get("code") == 0:
+                            tags = [tag["tag_name"] for tag in tags_data.get("data", [])]
+                except Exception as e:
+                    # 标签获取失败不影响主流程
+                    pass
             
             # 构建统计信息
             stat = MediaStats(
@@ -178,6 +195,7 @@ class MediaDataProcessor:
             nfo = MediaNfo(
                 showtitle=video_data.get("title", ""),
                 intro=video_data.get("desc", ""),
+                tags=tags,
                 url=f"https://www.bilibili.com/video/{bvid}",
                 stat=stat,
                 thumbs=[MediaThumbnail(id="cover", url=video_data.get("pic", ""))],

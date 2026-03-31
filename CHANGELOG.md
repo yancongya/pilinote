@@ -1,5 +1,116 @@
 # PiliNote 开发日志
 
+## 2026-03-31 NFO元数据文件生成功能完成
+
+### 🎯 NFO元数据文件生成
+- ✅ **基本NFO生成**: 下载完成后自动生成与视频文件同名的NFO文件
+  - 修改 `_generate_nfo_file` 方法生成XML格式的NFO文件
+  - NFO文件与视频文件在同一目录，文件名相同但扩展名不同
+  - 包含视频基本信息：标题、描述、封面、发布日期、UP主、时长
+
+### 📝 视频描述功能
+- ✅ **真实视频描述**: 从B站API获取真实视频描述并写入NFO文件
+  - 通过 `media_processor.get_media_info` 获取视频描述
+  - 将描述写入NFO的plot字段
+  - 获取失败时使用BVID作为占位符
+
+### 📊 B站统计数据集成
+- ✅ **7项统计数据**: 完整的B站视频统计数据
+  - 播放数（playcount）
+  - 互动评分（rating）
+  - 弹幕数、评论数、分享数（tag格式）
+  - 完整统计（bilibili_stat自定义标签）
+  - 使用B站API获取所有统计数据
+
+### 🎯 互动评分算法优化
+- ✅ **评分算法改进**: 从线性除法改为互动率计算
+  - 新算法：互动率 = (点赞×0.4 + 投币×0.3 + 收藏×0.3) / 播放数
+  - 评分 = min(互动率 × 500, 10)
+  - 评分标准：互动率≥2%为10分，0.2-2%为2-10分，<0.2%为0-2分
+  - 测试结果：周杰伦视频10.0分，Rick Astley视频9.4分，普通视频1.4分
+
+### 🏷️ 视频标签功能
+- ✅ **B站视频标签**: 获取并写入B站视频标签到NFO文件
+  - 使用B站标签API：`https://api.bilibili.com/x/tag/archive/tags?aid={aid}`
+  - 每个标签作为一个独立的 `<tag>` 元素
+  - 在client关闭之前调用标签API，避免"client已关闭"错误
+  - 更新 `video.py` API响应，添加tags字段
+  - 测试结果：Rick Astley视频获取到6个标签
+
+### 🔧 技术实现
+- **文件修改**:
+  - `apps/api/src/services/download_service.py`:
+    - 第268行: 修改 `_generate_nfo_file` 方法签名，添加 `description`、`video_stats`、`video_tags` 参数
+    - 第371行: 添加 `_calculate_bilibili_rating` 方法计算互动评分
+    - 第495行: 在下载完成后获取视频描述、统计数据和标签
+  - `apps/api/src/services/media_processor.py`:
+    - 第183行: 在 `_process_video` 方法中添加标签获取逻辑
+    - 在client关闭之前调用标签API，避免错误
+  - `apps/api/src/routers/video.py`:
+    - 第26行: 在视频详情API响应中添加tags字段
+  - `apps/api/src/schemas/media.py`:
+    - MediaNfo模型添加tags字段（默认为空列表）
+
+### 📝 NFO文件内容示例
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+  <title>【官方MV】Never Gonna Give You Up - Rick Astley</title>
+  <plot>视频描述内容</plot>
+  <tag>Never Gonna Give You Up</tag>
+  <tag>Rick Astley</tag>
+  <tag>欧美MV</tag>
+  <tag>流行音乐</tag>
+  <tag>欧美音乐</tag>
+  <tag>MV</tag>
+  <tag>弹幕数: 135966</tag>
+  <tag>评论数: 184858</tag>
+  <tag>分享数: 436089</tag>
+  <thumb>http://i1.hdslb.com/bfs/archive/...</thumb>
+  <premiered>2026-03-31</premiered>
+  <studio>索尼音乐中国</studio>
+  <director>索尼音乐中国</director>
+  <runtime>213</runtime>
+  <playcount>97248231</playcount>
+  <rating>9.4</rating>
+  <bilibili_stat xmlns="bilibili">
+    <play>97248231</play>
+    <like>2660851</like>
+    <coin>1156319</coin>
+    <favorite>1397541</favorite>
+    <share>436089</share>
+    <danmaku>135966</danmaku>
+    <reply>184858</reply>
+  </bilibili_stat>
+</movie>
+```
+
+### ✅ 测试验证
+- ✅ NFO文件正确生成在视频文件同一目录
+- ✅ NFO文件名与视频文件名相同（扩展名不同）
+- ✅ 视频描述正确获取并写入plot字段
+- ✅ 7项B站统计数据正确获取并写入
+- ✅ 互动评分计算正确，能区分不同热度视频
+- ✅ 视频标签正确获取并写入NFO文件
+- ✅ NFO文件格式正确，可以被媒体管理器识别
+
+### 📝 文档更新
+- ✅ 更新 `docs/dev/09-download-management.md` 添加NFO功能实现详情
+- ✅ 更新 `docs/todo/download/05-download-config-panel-upgrade.md` 标记NFO功能为已完成
+
+### 🎯 完成目标
+- ✅ NFO元数据文件自动生成
+- ✅ 视频描述功能
+- ✅ B站统计数据集成
+- ✅ 互动评分算法优化
+- ✅ 视频标签功能
+
+### 🔗 参考API
+- 视频信息API: `https://www.bilibili.com/video/{bvid}` (HTML解析)
+- 标签API: `https://api.bilibili.com/x/tag/archive/tags?aid={aid}`
+
+---
+
 ## 2026-03-31 设置自动保存和状态切换修复（阶段3后续）
 
 ### 🎯 修复内容

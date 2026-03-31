@@ -959,3 +959,148 @@ const pagesToRestore = pages.filter((page: any) => {
 - `apps/api/src/services/download_service.py` (第313行): 修改视频文件查找逻辑
 - `apps/api/src/routers/video.py` (第65行): 修复duration字段赋值
 - 测试验证: 下载任务成功显示正确时长、缩略图、UP主信息和文件路径
+
+### 2026-03-31 (NFO元数据文件生成)
+- ✅ **实现NFO元数据文件生成功能**: 下载完成后自动生成NFO文件
+  - **功能**: 下载完成后自动生成与视频文件同名的NFO元数据文件
+  - **文件位置**: NFO文件与视频文件在同一目录，文件名相同但扩展名不同
+  - **包含信息**: 
+    - 视频标题（title）
+    - 视频描述（plot）
+    - 封面URL（thumb）
+    - 发布日期（premiered）
+    - UP主信息（studio、director）
+    - 视频时长（runtime）
+  - **技术实现**: 
+    - 修改 `_generate_nfo_file` 方法生成NFO文件
+    - 在 `_process_completed_download` 方法中调用NFO生成
+    - 使用xml.etree.ElementTree生成XML格式的NFO文件
+  - **影响**: 用户现在可以自动获得包含完整元数据的NFO文件，便于媒体管理器识别和管理视频
+
+- ✅ **添加视频描述到NFO文件**: NFO文件包含真实的视频描述
+  - **功能**: 从B站API获取视频描述并写入NFO文件的plot字段
+  - **API**: 使用 `media_processor.get_media_info` 获取视频描述
+  - **回退机制**: 如果获取描述失败，使用BVID作为占位符
+  - **技术实现**: 
+    - 修改 `_generate_nfo_file` 方法添加 `description` 参数
+    - 在下载完成后通过API获取视频描述
+    - 将描述写入NFO的plot字段
+  - **影响**: NFO文件现在包含真实的视频描述，提供更完整的元数据
+
+- ✅ **添加B站统计数据到NFO文件**: NFO文件包含完整的7项B站统计数据
+  - **功能**: 从B站API获取7项统计数据并写入NFO文件
+  - **包含数据**: 
+    - 播放数（playcount）
+    - 互动评分（rating）
+    - 弹幕数（tag）
+    - 评论数（tag）
+    - 分享数（tag）
+    - 完整统计（bilibili_stat自定义标签）
+  - **互动评分计算**: 
+    ```
+    互动率 = (点赞×0.4 + 投币×0.3 + 收藏×0.3) / 播放数
+    评分 = min(互动率 × 500, 10)
+    ```
+  - **评分标准**: 
+    - 互动率 ≥ 2%: 10分（满分）
+    - 互动率 1-2%: 7-10分（优秀）
+    - 互动率 0.5-1%: 5-7分（良好）
+    - 互动率 0.2-0.5%: 2-5分（一般）
+    - 互动率 < 0.2%: 0-2分（较差）
+  - **技术实现**: 
+    - 添加 `_calculate_bilibili_rating` 方法计算互动评分
+    - 修改 `_generate_nfo_file` 方法添加 `video_stats` 参数
+    - 在NFO中添加标准标签（playcount、rating、tag）和自定义标签（bilibili_stat）
+  - **影响**: NFO文件现在包含完整的B站统计数据，便于媒体管理器排序和过滤
+
+- ✅ **优化评分算法**: 改进互动评分计算逻辑
+  - **问题**: 原算法使用线性除法，热门视频都得到满分，无法区分
+  - **新算法**: 使用互动率（互动数/播放数）计算评分
+  - **改进点**: 
+    - 更合理地反映视频质量
+    - 避免高播放量视频获得满分
+    - 提供更有意义的评分范围（0-10分）
+  - **测试结果**: 
+    - 周杰伦视频: 互动率2.99% → 评分10.0（满分）
+    - Rick Astley视频: 互动率1.88% → 评分9.4（优秀）
+    - 普通视频: 互动率0.29% → 评分1.4（一般）
+    - 低互动视频: 互动率0.06% → 评分0.3（较差）
+  - **技术实现**: 
+    - 修改 `_calculate_bilibili_rating` 方法
+    - 从 `min(interaction_score / 100, 10)` 改为 `min(interaction_rate * 500, 10)`
+  - **影响**: 评分系统现在能更好地区分不同热度的视频
+
+- ✅ **添加视频标签到NFO文件**: NFO文件包含B站视频标签
+  - **功能**: 从B站API获取视频标签并写入NFO文件
+  - **API**: 使用 `https://api.bilibili.com/x/tag/archive/tags?aid={aid}` 获取标签
+  - **标签格式**: 每个标签作为一个独立的 `<tag>` 元素
+  - **技术实现**: 
+    - 在 `media_processor.py` 的 `_process_video` 方法中添加标签获取逻辑
+    - 在client关闭之前调用标签API（避免client已关闭错误）
+    - 修改 `_generate_nfo_file` 方法添加 `video_tags` 参数
+    - 在下载完成后获取并传递视频标签
+    - 更新 `video.py` API响应，添加tags字段
+  - **测试结果**: 
+    - Rick Astley视频获取到6个标签: Never Gonna Give You Up, Rick Astley, 欧美MV, 流行音乐, 欧美音乐, MV
+    - NFO文件正确包含所有标签
+  - **影响**: NFO文件现在包含视频标签，便于媒体管理器分类和搜索
+
+**NFO文件完整内容示例**:
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+  <title>【官方MV】Never Gonna Give You Up - Rick Astley</title>
+  <plot>视频描述内容</plot>
+  <tag>Never Gonna Give You Up</tag>
+  <tag>Rick Astley</tag>
+  <tag>欧美MV</tag>
+  <tag>流行音乐</tag>
+  <tag>欧美音乐</tag>
+  <tag>MV</tag>
+  <tag>弹幕数: 135966</tag>
+  <tag>评论数: 184858</tag>
+  <tag>分享数: 436089</tag>
+  <thumb>http://i1.hdslb.com/bfs/archive/...</thumb>
+  <premiered>2026-03-31</premiered>
+  <studio>索尼音乐中国</studio>
+  <director>索尼音乐中国</director>
+  <runtime>213</runtime>
+  <playcount>97248231</playcount>
+  <rating>9.4</rating>
+  <bilibili_stat xmlns="bilibili">
+    <play>97248231</play>
+    <like>2660851</like>
+    <coin>1156319</coin>
+    <favorite>1397541</favorite>
+    <share>436089</share>
+    <danmaku>135966</danmaku>
+    <reply>184858</reply>
+  </bilibili_stat>
+</movie>
+```
+
+**技术细节**:
+- `apps/api/src/services/download_service.py`:
+  - 第268行: 修改 `_generate_nfo_file` 方法签名，添加 `description`、`video_stats`、`video_tags` 参数
+  - 第371行: 添加 `_calculate_bilibili_rating` 方法计算互动评分
+  - 第495行: 在下载完成后获取视频描述、统计数据和标签
+- `apps/api/src/services/media_processor.py`:
+  - 第183行: 在 `_process_video` 方法中添加标签获取逻辑
+  - 在client关闭之前调用标签API，避免错误
+- `apps/api/src/routers/video.py`:
+  - 第26行: 在视频详情API响应中添加tags字段
+- `apps/api/src/schemas/media.py`:
+  - MediaNfo模型添加tags字段（默认为空列表）
+
+**测试验证**:
+- ✅ NFO文件正确生成在视频文件同一目录
+- ✅ NFO文件名与视频文件名相同（扩展名不同）
+- ✅ 视频描述正确获取并写入plot字段
+- ✅ 7项B站统计数据正确获取并写入
+- ✅ 互动评分计算正确，能区分不同热度视频
+- ✅ 视频标签正确获取并写入NFO文件
+- ✅ NFO文件格式正确，可以被媒体管理器识别
+
+**参考API**:
+- 视频信息API: `https://www.bilibili.com/video/{bvid}` (HTML解析)
+- 标签API: `https://api.bilibili.com/x/tag/archive/tags?aid={aid}`

@@ -42,6 +42,7 @@ async def get_video_detail(
                     "aid": media_info.list[0].aid if media_info.list else 0,
                     "title": media_info.nfo.showtitle or "",
                     "desc": media_info.nfo.intro or "",
+                    "tags": media_info.nfo.tags or [],
                     "pic": media_info.nfo.thumbs[0].url if media_info.nfo.thumbs else "",
                     "owner": {
                         "mid": media_info.nfo.upper.mid if media_info.nfo.upper else 0,

@@ -267,7 +267,7 @@ class DownloadService:
                 next_id = self.download_queue.pop(0)
                 asyncio.create_task(self._process_download(next_id))
     
-    def _generate_nfo_file(self, video_file_path: Path, download: Download, description: str = None, video_stats: dict = None) -> None:
+    def _generate_nfo_file(self, video_file_path: Path, download: Download, description: str = None, video_stats: dict = None, video_tags: list = None) -> None:
         """
         生成NFO元数据文件
         
@@ -276,6 +276,7 @@ class DownloadService:
             download: 下载任务对象
             description: 视频描述（可选）
             video_stats: 视频统计数据（可选）
+            video_tags: 视频标签列表（可选）
         """
         try:
             # 从视频文件路径中提取目录和文件名
@@ -293,6 +294,12 @@ class DownloadService:
             # 添加描述（使用传入的描述或BVID占位符）
             plot_elem = ET.SubElement(movie, "plot")
             plot_elem.text = description or f"B站视频ID: {download.bvid}"
+            
+            # 添加视频标签（如果有）
+            if video_tags:
+                for tag in video_tags:
+                    tag_elem = ET.SubElement(movie, "tag")
+                    tag_elem.text = tag
             
             # 添加封面
             if download.thumbnail_url:
@@ -372,8 +379,10 @@ class DownloadService:
         """
         计算B站视频互动评分
         
-        计算公式: (点赞数 × 0.4 + 投币数 × 0.3 + 收藏数 × 0.3) / 视频发布天数 / 10
-        评分范围: 0-10
+        计算公式: 互动率 = (点赞数 × 0.4 + 投币数 × 0.3 + 收藏数 × 0.3) / 播放数
+        评分 = min(互动率 × 500, 10)
+        
+        这样可以更合理地反映视频质量，避免高播放量视频获得满分
         
         Args:
             stats: 视频统计数据
@@ -385,13 +394,22 @@ class DownloadService:
             like = stats.get("like", 0) or 0
             coin = stats.get("coin", 0) or 0
             favorite = stats.get("favorite", 0) or 0
+            play = stats.get("play", 1) or 1  # 避免除以0
             
             # 计算互动总量（加权）
             interaction_score = (like * 0.4 + coin * 0.3 + favorite * 0.3)
             
-            # 简化评分计算（不考虑发布天数，直接使用对数缩放）
-            # 使用对数函数防止播放量过大的视频评分过高
-            rating = min(interaction_score / 100, 10)
+            # 计算互动率（互动数 / 播放数）
+            if play > 0:
+                interaction_rate = interaction_score / play
+            else:
+                interaction_rate = 0
+            
+            # 评分 = 互动率 × 500，上限10分
+            # 例如：互动率2% = 0.02，评分 = 0.02 × 500 = 10分（满分）
+            #      互动率1% = 0.01，评分 = 0.01 × 500 = 5分
+            #      互动率0.2% = 0.002，评分 = 0.002 × 500 = 1分
+            rating = min(interaction_rate * 500, 10)
             
             return round(rating, 1)
         except Exception as e:
@@ -465,9 +483,10 @@ class DownloadService:
                     # 生成NFO文件
                     if download.enable_nfo and video_files:
                         try:
-                            # 获取视频描述和统计数据
+                            # 获取视频描述、统计数据和标签
                             video_description = None
                             video_stats = None
+                            video_tags = None
                             try:
                                 from src.utils.bilibili_utils import MediaType
                                 from src.services.media_processor import media_processor
@@ -482,6 +501,7 @@ class DownloadService:
                                 if result["success"]:
                                     media_info = result["data"]
                                     video_description = media_info.nfo.intro
+                                    video_tags = media_info.nfo.tags
                                     
                                     # 提取统计数据
                                     if media_info.nfo.stat:
@@ -497,12 +517,13 @@ class DownloadService:
                                     
                                     logger.info(f"Retrieved video description: {video_description[:50] if video_description else 'N/A'}...")
                                     logger.info(f"Retrieved video stats: play={video_stats.get('play', 0)}, like={video_stats.get('like', 0)}")
+                                    logger.info(f"Retrieved video tags: {video_tags}")
                                 else:
                                     logger.warning(f"Failed to retrieve video info for {download.bvid}")
                             except Exception as desc_error:
                                 logger.warning(f"Error retrieving video info: {desc_error}")
                             
-                            self._generate_nfo_file(video_files[0], download, video_description, video_stats)
+                            self._generate_nfo_file(video_files[0], download, video_description, video_stats, video_tags)
                             logger.info(f"NFO file generated successfully for download {download_id}")
                         except Exception as e:
                             logger.error(f"Failed to generate NFO file: {e}")

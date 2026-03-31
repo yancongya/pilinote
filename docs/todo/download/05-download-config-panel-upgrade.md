@@ -862,12 +862,12 @@ export default function DownloadSettings() {
 1. ✅ 分辨率选择（已有）
 2. ✅ 输出格式选择（已有）
 3. 🔄 创建下载配置面板UI
-4. 🔄 音频码率选择
-5. 🔄 视频编码选择
+4. ✅ 音频码率选择
+5. ✅ 视频编码选择
 6. 🔄 集成到VideoDetailPage
 
 ### 中优先级（增强功能）
-7. 🔄 NFO元数据文件生成
+7. ✅ NFO元数据文件生成
 8. 🔄 弹幕下载和格式转换
 9. 🔄 图像下载（封面、头像）
 10. 🔄 字幕下载
@@ -877,6 +877,49 @@ export default function DownloadSettings() {
 12. 🔄 自定义命名格式
 13. 🔄 保存配置为默认
 14. 🔄 配置导入导出
+
+## 已完成功能详情
+
+### NFO元数据文件生成（已完成）
+- ✅ **基本NFO生成**: 下载完成后自动生成与视频文件同名的NFO文件
+- ✅ **视频描述**: 从B站API获取真实视频描述并写入plot字段
+- ✅ **统计数据**: 包含完整的7项B站统计数据
+- ✅ **互动评分**: 实现基于互动率的评分算法（0-10分）
+- ✅ **视频标签**: 获取并写入B站视频标签
+
+**技术实现**:
+- 位置: `apps/api/src/services/download_service.py`
+- 方法: `_generate_nfo_file`, `_calculate_bilibili_rating`
+- 数据获取: 通过`media_processor.get_media_info`获取视频信息
+- 标签API: `https://api.bilibili.com/x/tag/archive/tags?aid={aid}`
+
+**NFO文件内容**:
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+  <title>视频标题</title>
+  <plot>视频描述</plot>
+  <tag>标签1</tag>
+  <tag>标签2</tag>
+  <!-- ... 更多标签 ... -->
+  <thumb>封面URL</thumb>
+  <premiered>发布日期</premiered>
+  <studio>UP主</studio>
+  <director>UP主</director>
+  <runtime>时长</runtime>
+  <playcount>播放数</playcount>
+  <rating>互动评分</rating>
+  <bilibili_stat xmlns="bilibili">
+    <play>播放数</play>
+    <like>点赞数</like>
+    <coin>投币数</coin>
+    <favorite>收藏数</favorite>
+    <share>分享数</share>
+    <danmaku>弹幕数</danmaku>
+    <reply>评论数</reply>
+  </bilibili_stat>
+</movie>
+```
 
 ## UI设计建议
 
