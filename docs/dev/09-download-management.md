@@ -1104,3 +1104,35 @@ const pagesToRestore = pages.filter((page: any) => {
 **参考API**:
 - 视频信息API: `https://www.bilibili.com/video/{bvid}` (HTML解析)
 - 标签API: `https://api.bilibili.com/x/tag/archive/tags?aid={aid}`
+
+### 2026-03-31 (删除功能修复)
+- ✅ **修复删除功能问题**: 修复删除视频时只删除视频文件，不删除文件夹和NFO文件的问题
+  - **问题**: 点击删除视频后，只删除了视频文件，文件夹和NFO文件还在
+  - **原因**: 原来的删除逻辑只删除file_path指向的视频文件，没有删除整个文件夹
+  - **解决方案**: 修改删除逻辑，删除整个文件夹及其所有内容
+  - **影响**: 删除视频时会删除整个文件夹（包含视频、NFO、字幕等所有文件）
+
+**技术细节**:
+- `apps/api/src/routers/download.py`:
+  - `delete_download`方法: 修改为删除整个文件夹（`shutil.rmtree(file_dir)`）
+  - `delete_download_by_bvid`方法: 修改为删除整个文件夹
+  - 添加`deleted_dirs`集合记录已删除的目录，避免重复删除
+  - 添加清理空父目录逻辑，保持目录结构干净
+  - 删除重复的代码块（修复缩进错误）
+
+**测试结果**:
+- ✅ 删除整个文件夹及其所有内容（视频、NFO、字幕等）
+- ✅ NFO文件随文件夹一起删除
+- ✅ 空父目录自动清理
+- ✅ 后端服务器正常运行
+
+**删除流程**:
+1. 获取file_path指向的视频文件路径
+2. 提取文件所在的目录（`file_dir = os.path.dirname(file_path)`）
+3. 使用`shutil.rmtree(file_dir)`删除整个文件夹
+4. 尝试删除空父目录
+5. 从数据库中删除下载记录
+
+**代码变更**:
+- 修改前：`os.remove(file_path)` - 只删除视频文件
+- 修改后：`shutil.rmtree(file_dir)` - 删除整个文件夹
