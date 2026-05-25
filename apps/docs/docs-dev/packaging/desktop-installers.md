@@ -1,9 +1,9 @@
 # 安装包打包与脚本说明
 
-本文档说明如何在仓库根目录通过脚本构建：
+本文档说明如何通过一条命令构建当前平台安装包（BiliTools 同风格）：
 
 - 文档站启动二进制（docs launcher）
-- 桌面端安装包（mac / Windows / Linux）
+- 桌面端安装包（按当前操作系统）
 
 ## 1. 前置条件
 
@@ -47,7 +47,7 @@ pnpm --dir apps/desktop install
 - `apps/desktop/resources/docs/win/`
 - `apps/desktop/resources/docs/linux/`
 
-### 2.2 一键构建三端安装包
+### 2.2 一键构建当前系统安装包
 
 脚本：
 
@@ -57,8 +57,9 @@ pnpm --dir apps/desktop install
 
 执行内容：
 
-1. 依次构建 docs launcher（mac / win / linux）
-2. 依次执行 desktop 打包（mac dmg / win nsis / linux AppImage）
+1. 自动识别当前系统（mac 或 linux）
+2. 构建当前系统 docs launcher
+3. 执行对应的 `pack:<target>` 打包
 
 安装包输出目录：
 
@@ -74,13 +75,20 @@ apps/desktop/dist/
 
 ## 3. 单独打包命令（不走一键脚本）
 
-如果只想打某一个平台：
+如果只想直接打某个平台：
 
 ```bash
 pnpm --dir apps/desktop pack:mac
 pnpm --dir apps/desktop pack:win
 pnpm --dir apps/desktop pack:linux
 ```
+
+每个 `pack:*` 都会自动执行：
+
+1. 构建 Web 前端
+2. 构建并同步该平台 API 二进制
+3. 校验打包必需文件（图标、入口、后端）
+4. 产出安装包
 
 ## 4. 测试建议
 
@@ -120,9 +128,9 @@ pnpm --dir apps/docs build
 apps/docs/.vitepress/dist
 ```
 
-### Q2: 打包很慢或卡住？
+### Q2: 打包很慢？
 
-首次构建需要下载 Electron / 签名相关依赖，耗时会明显更长。
+首次构建会下载 Electron 与打包依赖，并构建 Python onefile 二进制，耗时明显更长。
 
 ### Q3: 为什么出现未签名提示？
 

@@ -19,9 +19,12 @@
     "sync:api:mac": "node scripts/copy-api-dist.mjs mac",
     "sync:api:win": "node scripts/copy-api-dist.mjs win",
     "sync:api:linux": "node scripts/copy-api-dist.mjs linux",
-    "pack:mac": "pnpm run build:api:mac && pnpm run sync:api:mac && pnpm run build:desktop && electron-builder --mac dmg",
-    "pack:win": "pnpm run build:api:win && pnpm run sync:api:win && pnpm run build:desktop && electron-builder --win nsis",
-    "pack:linux": "pnpm run sync:api:linux && pnpm run build:desktop && electron-builder --linux AppImage",
+    "prepare:mac": "pnpm run build:api:mac && pnpm run sync:api:mac && pnpm run build:desktop && node scripts/verify-package-inputs.mjs mac",
+    "prepare:win": "pnpm run build:api:win && pnpm run sync:api:win && pnpm run build:desktop && node scripts/verify-package-inputs.mjs win",
+    "prepare:linux": "pnpm run sync:api:linux && pnpm run build:desktop && node scripts/verify-package-inputs.mjs linux",
+    "pack:mac": "pnpm run prepare:mac && electron-builder --mac dmg",
+    "pack:win": "pnpm run prepare:win && electron-builder --win nsis",
+    "pack:linux": "pnpm run prepare:linux && electron-builder --linux AppImage",
     "pack": "echo \"Use pack:mac / pack:win / pack:linux on matching OS with matching backend binary.\" && exit 1"
   },
   "devDependencies": {

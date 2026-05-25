@@ -22,22 +22,27 @@ This starts:
 ```bash
 pnpm --dir apps/desktop pack:mac
 pnpm --dir apps/desktop pack:win
+pnpm --dir apps/desktop pack:linux
 ```
+
+Each `pack:*` command now runs full preflight automatically:
+- build web
+- build/sync backend binary for that platform
+- verify required inputs
+- run electron-builder
 
 ## Frontend artifact policy (`web-dist`)
 
 - `apps/desktop/web-dist/` is a build artifact and is intentionally **not committed**.
 - Before packaging, always generate the latest frontend bundle from `apps/web`.
 
-Recommended sequence:
+If you only want preflight without packaging:
 
 ```bash
-pnpm --dir apps/desktop build:web
-pnpm --dir apps/desktop sync:web
-pnpm --dir apps/desktop pack:mac
+pnpm --dir apps/desktop prepare:mac
+pnpm --dir apps/desktop prepare:win
+pnpm --dir apps/desktop prepare:linux
 ```
-
-(`pack:*` already includes `build:desktop`, but these commands are useful for explicit preflight checks.)
 
 ## Backend binary expectations
 
@@ -46,7 +51,7 @@ Before packaging, provide API executables:
 - `apps/desktop/resources/backend/mac/pilinote-api-macos`
 - `apps/desktop/resources/backend/win/pilinote-api.exe`
 
-Use helper commands:
+Manual helper commands (normally not needed because `pack:*` already calls them):
 
 ```bash
 pnpm --dir apps/desktop build:api:mac

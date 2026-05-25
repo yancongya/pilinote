@@ -4,14 +4,23 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DESKTOP_DIR="$ROOT_DIR/apps/desktop"
 
-echo "[pack] building docs binary (mac/win/linux)..."
-bash "$ROOT_DIR/build-docs-binary.command" mac
-bash "$ROOT_DIR/build-docs-binary.command" win
-bash "$ROOT_DIR/build-docs-binary.command" linux
+OS_NAME="$(uname -s)"
 
-echo "[pack] building desktop installers (mac/win/linux)..."
-pnpm --dir "$DESKTOP_DIR" pack:mac
-pnpm --dir "$DESKTOP_DIR" pack:win
-pnpm --dir "$DESKTOP_DIR" pack:linux
+if [[ "$OS_NAME" == "Darwin" ]]; then
+  TARGET="mac"
+elif [[ "$OS_NAME" == "Linux" ]]; then
+  TARGET="linux"
+else
+  echo "[pack] unsupported shell host: $OS_NAME"
+  echo "[pack] on Windows, run: pnpm --dir apps/desktop pack:win"
+  exit 1
+fi
+
+echo "[pack] target platform: $TARGET"
+echo "[pack] building docs launcher for $TARGET..."
+bash "$ROOT_DIR/build-docs-binary.command" "$TARGET"
+
+echo "[pack] building desktop installer for $TARGET..."
+pnpm --dir "$DESKTOP_DIR" "pack:$TARGET"
 
 echo "[pack] done. outputs at: $DESKTOP_DIR/dist"
