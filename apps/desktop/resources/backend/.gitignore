@@ -1,0 +1,12 @@
+*
+!README.md
+!.gitkeep
+!mac/
+!win/
+!linux/
+mac/*
+win/*
+linux/*
+!mac/.gitkeep
+!win/.gitkeep
+!linux/.gitkeep
