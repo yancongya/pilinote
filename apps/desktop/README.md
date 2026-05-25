@@ -51,7 +51,11 @@ Use helper commands:
 ```bash
 pnpm --dir apps/desktop build:api:mac
 pnpm --dir apps/desktop build:api:win
+pnpm --dir apps/desktop sync:api:mac
+pnpm --dir apps/desktop sync:api:win
 ```
+
+`pack:mac` / `pack:win` now run build+sync automatically.
 
 ## Docs launcher binary
 

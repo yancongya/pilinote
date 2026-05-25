@@ -14,12 +14,15 @@
     "build:docs:linux": "bash ../../build-docs-binary.command linux",
     "sync:web": "node scripts/copy-web-dist.mjs",
     "build:desktop": "pnpm run build:web && pnpm run sync:web",
-    "build:api:mac": "cd ../api && if [ -x ./venv/bin/python ]; then ./venv/bin/python -m PyInstaller --clean --noconfirm --name pilinote-api-macos --hidden-import passlib.handlers.bcrypt main.py; else python3 -m PyInstaller --clean --noconfirm --name pilinote-api-macos --hidden-import passlib.handlers.bcrypt main.py; fi",
-    "build:api:win": "cd ../api && if [ -x ./venv/bin/python ]; then ./venv/bin/python -m PyInstaller --clean --noconfirm --name pilinote-api --hidden-import passlib.handlers.bcrypt main.py; else python3 -m PyInstaller --clean --noconfirm --name pilinote-api --hidden-import passlib.handlers.bcrypt main.py; fi",
-    "pack:mac": "pnpm run build:desktop && electron-builder --mac dmg",
-    "pack:win": "pnpm run build:desktop && electron-builder --win nsis",
-    "pack:linux": "pnpm run build:desktop && electron-builder --linux AppImage",
-    "pack": "pnpm run build:desktop && electron-builder --mac dmg --win nsis --linux AppImage"
+    "build:api:mac": "cd ../api && if [ -x ./venv/bin/python ]; then ./venv/bin/python -m PyInstaller --clean --noconfirm --onefile --name pilinote-api-macos --hidden-import passlib.handlers.bcrypt main.py; else python3 -m PyInstaller --clean --noconfirm --onefile --name pilinote-api-macos --hidden-import passlib.handlers.bcrypt main.py; fi",
+    "build:api:win": "cd ../api && if [ -x ./venv/bin/python ]; then ./venv/bin/python -m PyInstaller --clean --noconfirm --onefile --name pilinote-api --hidden-import passlib.handlers.bcrypt main.py; else python3 -m PyInstaller --clean --noconfirm --onefile --name pilinote-api --hidden-import passlib.handlers.bcrypt main.py; fi",
+    "sync:api:mac": "node scripts/copy-api-dist.mjs mac",
+    "sync:api:win": "node scripts/copy-api-dist.mjs win",
+    "sync:api:linux": "node scripts/copy-api-dist.mjs linux",
+    "pack:mac": "pnpm run build:api:mac && pnpm run sync:api:mac && pnpm run build:desktop && electron-builder --mac dmg",
+    "pack:win": "pnpm run build:api:win && pnpm run sync:api:win && pnpm run build:desktop && electron-builder --win nsis",
+    "pack:linux": "pnpm run sync:api:linux && pnpm run build:desktop && electron-builder --linux AppImage",
+    "pack": "echo \"Use pack:mac / pack:win / pack:linux on matching OS with matching backend binary.\" && exit 1"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

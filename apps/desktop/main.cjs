@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron')
+const { app, BrowserWindow, dialog } = require('electron')
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -164,11 +164,18 @@ app.on('before-quit', () => {
 })
 
 app.whenReady().then(async () => {
-  await startBackend()
-  if (!DEV_SERVER_URL) {
-    await waitForApiReady()
+  try {
+    await startBackend()
+    if (!DEV_SERVER_URL) {
+      await waitForApiReady()
+    }
+    await createMainWindow()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error('[desktop] startup failed:', error)
+    dialog.showErrorBox('PiliNote 启动失败', message)
+    app.quit()
   }
-  await createMainWindow()
 })
 
 app.on('window-all-closed', () => {

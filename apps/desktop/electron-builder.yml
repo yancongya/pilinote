@@ -1,5 +1,6 @@
 appId: com.pilinote.desktop
 productName: PiliNote
+icon: ../web/public/brand/logo.png
 directories:
   output: dist
 files:
@@ -18,13 +19,18 @@ extraResources:
     filter:
       - '**/*'
 mac:
+  icon: ../web/public/brand/logo.png
   target:
     - dmg
   category: public.app-category.productivity
+dmg:
+  icon: ../web/public/brand/logo.png
 win:
+  icon: ../web/public/brand/logo.png
   target:
     - nsis
 linux:
+  icon: ../web/public/brand/logo.png
   target:
     - AppImage
 nsis:
