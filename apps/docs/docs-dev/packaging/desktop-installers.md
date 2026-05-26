@@ -1,8 +1,6 @@
 # 安装包打包与脚本说明
 
 本文档说明如何通过一条命令构建当前平台安装包（BiliTools 同风格）：
-
-- 文档站启动二进制（docs launcher）
 - 桌面端安装包（按当前操作系统）
 
 ## 1. 前置条件
@@ -21,33 +19,7 @@ pnpm --dir apps/desktop install
 
 ## 2. 根目录脚本
 
-### 2.1 构建文档二进制
-
-脚本：
-
-```bash
-./build-docs-binary.command [mac|win|linux]
-```
-
-示例：
-
-```bash
-./build-docs-binary.command mac
-```
-
-执行内容：
-
-1. 构建 VitePress 静态产物（`apps/docs/.vitepress/dist`）
-2. 用 PyInstaller 构建 docs launcher（二进制）
-3. 拷贝到 `apps/desktop/resources/docs/<target>/`
-
-产物目录：
-
-- `apps/desktop/resources/docs/mac/`
-- `apps/desktop/resources/docs/win/`
-- `apps/desktop/resources/docs/linux/`
-
-### 2.2 一键构建当前系统安装包
+### 2.1 一键构建当前系统安装包
 
 脚本：
 
@@ -58,8 +30,7 @@ pnpm --dir apps/desktop install
 执行内容：
 
 1. 自动识别当前系统（mac 或 linux）
-2. 构建当前系统 docs launcher
-3. 执行对应的 `pack:<target>` 打包
+2. 执行对应的 `pack:<target>` 打包
 
 安装包输出目录：
 
@@ -75,12 +46,18 @@ apps/desktop/dist/
 
 ## 3. 单独打包命令（不走一键脚本）
 
-如果只想直接打某个平台：
+如果要明确指定平台命令：
 
 ```bash
 pnpm --dir apps/desktop pack:mac
 pnpm --dir apps/desktop pack:win
 pnpm --dir apps/desktop pack:linux
+```
+
+也可以直接用统一入口（自动识别当前系统）：
+
+```bash
+pnpm --dir apps/desktop pack
 ```
 
 每个 `pack:*` 都会自动执行：
@@ -114,24 +91,10 @@ pnpm --dir apps/desktop pack:linux
 
 ## 5. 常见问题
 
-### Q1: docs launcher 为什么没生成？
-
-先确认：
-
-```bash
-pnpm --dir apps/docs build
-```
-
-并检查是否存在：
-
-```text
-apps/docs/.vitepress/dist
-```
-
-### Q2: 打包很慢？
+### Q1: 打包很慢？
 
 首次构建会下载 Electron 与打包依赖，并构建 Python onefile 二进制，耗时明显更长。
 
-### Q3: 为什么出现未签名提示？
+### Q2: 为什么出现未签名提示？
 
 当前流程默认是未签名构建，mac 上会有系统安全提示，属于预期行为。
