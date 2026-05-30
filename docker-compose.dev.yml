@@ -3,14 +3,16 @@ services:
     image: python:3.11-slim
     working_dir: /workspace/apps/api
     command: >
-      sh -c "pip install -r requirements.txt &&
-             python -m uvicorn main:app --host 0.0.0.0 --port 8000"
+      sh -c "pip install -r requirements.txt --quiet &&
+             python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
     environment:
       PILINOTE_RUNTIME_DIR: /workspace/runtime
       PILINOTE_LOG_DIR: /workspace/runtime/logs
       PILINOTE_DOWNLOAD_PATH: /workspace/runtime/downloads
       PILINOTE_TEMP_PATH: /workspace/runtime/temp
+      PILINOTE_TERM_BASES_DIR: /workspace/term-bases
       DATABASE_URL: sqlite:////workspace/runtime/data/pilinote.db
+      SECRET_KEY: dev-secret-key
     volumes:
       - .:/workspace
       - pilinote_runtime:/workspace/runtime
@@ -18,10 +20,11 @@ services:
       - "8000:8000"
 
   web:
-    image: node:20
+    image: node:22-slim
     working_dir: /workspace/apps/web
     command: >
       sh -c "corepack enable &&
+             corepack prepare pnpm@10 --activate &&
              pnpm install &&
              pnpm dev --host 0.0.0.0 --port 5173"
     environment:
@@ -29,6 +32,7 @@ services:
       VITE_WS_BASE_URL: ws://127.0.0.1:8000
     volumes:
       - .:/workspace
+      - /workspace/apps/web/node_modules
     ports:
       - "5173:5173"
     depends_on:
