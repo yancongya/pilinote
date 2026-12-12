@@ -35,6 +35,10 @@ downloads/
 eggs/
 .eggs/
 lib/
+# Track the VitePress motion helper, but keep other lib artifacts ignored.
+!/pilinote-docs/.vitepress/theme/lib/
+/pilinote-docs/.vitepress/theme/lib/*
+!/pilinote-docs/.vitepress/theme/lib/motion.ts
 lib64/
 parts/
 sdist/

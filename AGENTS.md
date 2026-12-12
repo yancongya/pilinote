@@ -65,7 +65,7 @@ pnpm exec playwright test --config tests/playwright.config.ts
 (cd apps/api && source venv/bin/activate && python -m pytest)
 
 # API endpoints can also be checked manually
-curl http://localhost:8000/api/health
+curl http://localhost:8000/health
 ```
 
 ### 认证 API 测试（复用已有登录态）
